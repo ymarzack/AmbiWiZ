@@ -1,60 +1,60 @@
 # AmbiWiZ
 
-**AmbiWiZ** transforme une ampoule connectée **WiZ** en éclairage d'ambiance dynamique synchronisé en temps réel avec l'écran de votre PC Windows (effet *Ambilight* pour jeux vidéo, films et bureautique).
+**AmbiWiZ** turns a **WiZ** smart bulb into dynamic ambient lighting synchronized in real time with your Windows PC screen (*Ambilight*-style immersion for gaming, movies, and desktop use).
 
 ---
 
-## Pourquoi utiliser AmbiWiZ ?
+## Why Use AmbiWiZ?
 
-- **Immersion immédiate sans matériel coûteux** : profitez d'un éclairage réactif derrière votre écran avec une simple ampoule WiZ, sans boîtier de capture HDMI ni ruban LED dédié.
-- **100 % local et sans cloud** : dialogue directement avec votre ampoule sur le réseau local (protocole UDP WiZ), sans compte, sans serveur intermédiaire et sans latence cloud.
-- **Zéro dépendance** : un seul exécutable Win32 autonome compilé statiquement (aucun Python, Node.js, .NET ou runtime externe à installer).
-- **Conçu pour le rendu sur une ampoule unique** :
-  - Modes d'extraction **Dominante vive** (ignore les bandes noires de films et met en valeur la couleur marquante) ou **Moyenne globale**.
-  - Bascule automatique sur les **LEDs blanches dédiées** lors des scènes claires/bureautiques (température réglable) et balance des blancs RGB personnalisable.
-  - **Restauration automatique** de l'état précédent de l'ampoule à l'arrêt, gestion de l'écran noir et réduction discrète dans la zone de notification (*System Tray*).
-- **Plug & Play** : détection automatique sur le réseau local (broadcast + secours unicast), mémorisation par adresse MAC (résiste aux changements d'IP DHCP) et support multi-écrans.
-
----
-
-## Performances et empreinte mémoire
-
-AmbiWiZ est écrit en **C++20 natif** avec une architecture pensée pour tourner en arrière-plan pendant vos jeux (y compris en QHD/4K) sans impact perceptible :
-
-- **Mémoire très légère** : **~12 Mo de RAM** en fonctionnement.
-- **Capture GPU ultra-efficace** : utilise **DXGI Desktop Duplication** avec un shader HLSL minimal qui réduit l'image directement sur le GPU en `64×36` — seulement **9 Ko** transférés vers la RAM par capture, avec double-buffering asynchrone et filtrage des trames immobiles (curseur seul). *(Bascule automatique sur GDI si DXGI est indisponible.)*
-- **Trafic réseau maîtrisé** : cadence réglable de **1 à 20 Hz** (`12 Hz` par défaut) et *deadband* intégré (**0 paquet/s** envoyé lorsque l'image reste stable).
+- **Instant immersion without expensive hardware**: enjoy responsive backlighting behind your monitor using a standard WiZ bulb—no HDMI capture box or dedicated LED strip required.
+- **100% local & cloud-free**: communicates directly with your bulb over your local network (WiZ UDP protocol) with no account, no intermediary server, and no cloud latency.
+- **Zero dependencies**: a single standalone, statically linked Win32 executable (no Python, Node.js, .NET, or external runtime to install).
+- **Tuned for single-bulb accuracy**:
+  - **Dominant Vibrant** (ignores dark movie letterbox bars and highlights the dominant color) and **Global Average** extraction modes.
+  - Automatic switching to **dedicated white LEDs** on bright/desktop scenes (adjustable color temperature) plus customizable RGB white-balance gains.
+  - **Automatic restoration** of the bulb's previous state when stopped, configurable black-screen handling, and discreet minimization to the Windows System Tray.
+- **Plug & Play**: automatic local network discovery (broadcast + unicast fallback), MAC address persistence (resilient to DHCP IP changes), and multi-monitor support.
 
 ---
 
-## Setup nécessaire
+## Performance & Memory Footprint
 
-### Prérequis matériels et réseau
-1. Un ordinateur sous **Windows 10 ou Windows 11**.
-2. Une ampoule connectée **WiZ** déjà appairée et connectée à votre **réseau local**.
-3. Le PC et l'ampoule doivent se trouver sur le **même réseau local** (le PC peut être relié en Ethernet ou en Wi-Fi).
-4. Communication **UDP sur le port `38899`** autorisée sur le réseau local *(si votre routeur ou pare-feu Windows bloque le broadcast, AmbiWiZ lance automatiquement un balayage unicast, ou vous permet de saisir directement l'IP locale de l'ampoule)*.
+AmbiWiZ is built in **native C++20** and engineered to run silently in the background during games (including QHD/4K) with virtually zero overhead:
 
-### Lancement rapide
-1. Téléchargez `AmbiWiZ.exe` depuis les *Releases* GitHub (ou compilez-le ci-dessous).
-2. Lancez `AmbiWiZ.exe` : l'application scanne automatiquement votre réseau pour détecter votre ampoule WiZ.
-3. Sélectionnez l'écran à capturer puis cliquez sur **Démarrer**.
-
-*(Les réglages sont sauvegardés automatiquement dans `%APPDATA%\AmbiWiZ\config.ini`.)*
+- **Tiny memory footprint**: **~12 MB RAM** at runtime.
+- **GPU-accelerated screen capture**: uses **DXGI Desktop Duplication** with a minimal HLSL shader that downscales the frame directly on the GPU to `64×36`—transferring only **9 KB** to system RAM per capture, with asynchronous double-buffering and cursor-only frame filtering. *(Automatically falls back to GDI if DXGI is unavailable.)*
+- **Controlled network traffic**: adjustable update rate from **1 to 20 Hz** (`12 Hz` default) and built-in deadband (**0 packets/s** sent when the screen image is static).
 
 ---
 
-## Limitations actuelles
+## Setup & Requirements
 
-- **1 seule ampoule gérée pour le moment** : il n'est pas encore possible de synchroniser plusieurs ampoules simultanément ni de découper l'écran en plusieurs zones.
-- **Ordinateur uniquement (Windows)** : aucune prise en charge des téléviseurs (Android TV, webOS, Tizen, etc.) ni des consoles/boîtiers TV sans passer par l'écran du PC.
-- **Écosystème WiZ uniquement** : fonctionne exclusivement avec les ampoules compatibles avec le protocole local UDP WiZ.
+### Hardware & Network Requirements
+1. A PC running **Windows 10 or Windows 11**.
+2. A **WiZ** smart bulb already paired and connected to your **local network**.
+3. Your PC and the bulb must be on the **same local network** (the PC can be connected via Ethernet or Wi-Fi).
+4. Local **UDP traffic on port `38899`** allowed *(if your router or Windows Firewall blocks broadcast packets, AmbiWiZ automatically falls back to a unicast subnet scan, or lets you enter the bulb's local IP manually)*.
+
+### Quick Start
+1. Download `AmbiWiZ.exe` from the GitHub *Releases* page (or build from source below).
+2. Run `AmbiWiZ.exe`: the app automatically scans your local network to detect your WiZ bulb.
+3. Select the monitor to capture and click **Démarrer** (*Start*).
+
+*(Settings are automatically saved to `%APPDATA%\AmbiWiZ\config.ini`.)*
 
 ---
 
-## Compilation depuis les sources
+## Current Limitations
 
-**Prérequis :** CMake ≥ 3.20, Ninja, compilateur C++20 (MinGW-w64 UCRT ou MSVC) avec le SDK Windows / DirectX 11.
+- **Single bulb only (for now)**: syncing multiple bulbs simultaneously or splitting the screen into separate lighting zones is not yet supported.
+- **PC only (Windows)**: no support for TVs (Android TV, webOS, Tizen, etc.) or consoles/set-top boxes unless displayed on your Windows PC.
+- **WiZ ecosystem only**: works exclusively with bulbs supporting the local WiZ UDP protocol.
+
+---
+
+## Building from Source
+
+**Prerequisites:** CMake ≥ 3.20, Ninja, C++20 compiler (MinGW-w64 UCRT or MSVC) with the Windows SDK / DirectX 11.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -62,7 +62,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-- Exécutable généré : `build\AmbiWiZ.exe`
-- Tests unitaires : `build\ambiwiz_tests.exe`
+- Built executable: `build\AmbiWiZ.exe`
+- Unit tests: `build\ambiwiz_tests.exe`
 
-Pour plus de détails techniques sur l'architecture et les algorithmes, voir [SPECIFICATIONS.md](SPECIFICATIONS.md).
+For technical details on architecture and color algorithms, see [SPECIFICATIONS.md](SPECIFICATIONS.md) *(in French)*.
