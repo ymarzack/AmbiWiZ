@@ -5,12 +5,16 @@
 #include "ui/MainWindow.h"
 #include "wiz/WizClient.h"
 
+#include <cstring>
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow) {
     // Ensure Per-Monitor v2 DPI awareness regardless of MinGW default manifest ordering.
     if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
         using SetDpiCtxFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
-        if (auto setDpiCtx = reinterpret_cast<SetDpiCtxFn>(
-                GetProcAddress(user32, "SetProcessDpiAwarenessContext"))) {
+        if (FARPROC proc = GetProcAddress(user32, "SetProcessDpiAwarenessContext")) {
+            SetDpiCtxFn setDpiCtx = nullptr;
+            static_assert(sizeof(setDpiCtx) == sizeof(proc));
+            std::memcpy(&setDpiCtx, &proc, sizeof(setDpiCtx));
             setDpiCtx(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         }
     }

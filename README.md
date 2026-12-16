@@ -77,4 +77,4 @@ iscc installer\AmbiWiZ.iss
 
 - Generated installer: `dist\AmbiWiZ-Setup-1.0.0.exe`
 
-For technical details on architecture and color algorithms, see [SPECIFICATIONS.md](SPECIFICATIONS.md) *(in French)*.
+For technical details on architecture and color algorithms, see [SPECIFICATIONS.md](SPECIFICATIONS.md).

@@ -1,129 +1,131 @@
-# AmbiWiZ — Objectifs et Spécifications
+# AmbiWiZ — Goals and Specifications
 
-## 1. Objectifs du projet
+## 1. Project Goals
 
-**AmbiWiZ** est une application Windows native en **C++20** conçue pour synchroniser en temps réel la couleur et la luminosité d'une ampoule connectée **WiZ** (Wi-Fi local) avec le contenu affiché sur votre écran (jeux vidéo, films, navigation, bureau).
+**AmbiWiZ** is a native **C++20** Windows application designed to synchronize the color and brightness of a **WiZ** smart bulb (over local Wi-Fi) in real time with the content displayed on your screen (video games, movies, browsing, desktop).
 
-### Exigences principales
-- **Performance et légèreté maximales** : exécutable Win32 autonome (compilé statiquement sans dépendance runtime externe), empreinte CPU/GPU quasi nulle pour pouvoir tourner en arrière-plan pendant les jeux (y compris en QHD/4K) et faible consommation mémoire (~12 Mo RAM).
-- **100 % local et sans cloud** : communication directe sur le réseau local via le protocole UDP WiZ (port `38899`), sans serveur intermédiaire ni compte cloud requis à l'exécution.
-- **Mémorisation et autonomie** : découverte automatique de l'ampoule sur le réseau local, mémorisation persistante par adresse MAC et reconnexion automatique au lancement, même si le routeur réattribue une nouvelle adresse IP via DHCP.
-- **Rendu visuel adapté à une ampoule unique** : algorithme dédié permettant de faire ressortir une couleur ambiante cohérente, fluide et fidèle aux caractéristiques physiques des LEDs WiZ.
+### Core Requirements
+- **Maximum performance and low footprint**: standalone Win32 executable (statically linked with no external runtime dependencies), near-zero CPU/GPU overhead so it can run in the background during games (including QHD/4K), and low memory usage (~12 MB RAM).
+- **100% local and cloud-free**: direct communication over the local network via the WiZ UDP protocol (port `38899`), with no intermediary server or cloud account required at runtime.
+- **Persistence and autonomy**: automatic discovery of the bulb on the local network, persistent memory by MAC address, and automatic reconnection at startup even if the router reassigns a new IP address via DHCP.
+- **Visual output tailored to a single bulb**: dedicated algorithm designed to extract a coherent, smooth ambient color faithful to the physical characteristics of WiZ LEDs.
 
 ---
 
-## 2. Spécifications fonctionnelles
+## 2. Functional Specifications
 
-### 2.1 Découverte, connexion et mémorisation de l'ampoule
-- **Découverte réseau robuste** (`WizClient::discover`) :
-  - Énumère les sous-réseaux IPv4 actifs (en ignorant les interfaces loopback et APIPA `169.254.0.0/16`).
-  - **Phase 1 (Broadcast)** : envoie deux rafales combinées `registration` (`register: false`) + `getSystemConfig` vers chaque adresse de broadcast de sous-réseau et `255.255.255.255` sur le port UDP `38899`.
-  - **Phase 2 (Secours unicast `/24`)** : si le broadcast ne renvoie aucune réponse (pare-feu Windows en profil *Public*, isolation Wi-Fi/CPL ou routeur filtrant le broadcast), balaie automatiquement les adresses `.1` à `.254` du sous-réseau en unicast.
-- **Saisie manuelle d'IP** : permet de tester (`ping`) et enregistrer directement une adresse IP locale.
-- **Reconnexion au lancement** (`WizClient::resolveSavedDevice`) : ping rapide (`250 ms`) sur la dernière IP connue ; si injoignable ou si l'IP a changé, rescanne le réseau et retrouve l'ampoule via son **adresse MAC mémorisée**.
+### 2.1 Bulb Discovery, Connection, and Persistence
+- **Robust network discovery** (`WizClient::discover`):
+  - Enumerates active IPv4 subnets (ignoring loopback and APIPA `169.254.0.0/16` interfaces).
+  - **Phase 1 (Broadcast)**: sends two combined `registration` (`register: false`) + `getSystemConfig` bursts to each subnet broadcast address and `255.255.255.255` on UDP port `38899`.
+  - **Phase 2 (Unicast `/24` fallback)**: if broadcast receives no reply (Windows Firewall set to *Public* profile, Wi-Fi/powerline client isolation, or router filtering broadcast traffic), automatically scans `.1` through `.254` on the subnet via unicast.
+- **Manual IP entry**: allows pinging (`ping`) and saving a local IP address directly.
+- **Startup reconnection** (`WizClient::resolveSavedDevice`): quick ping (`250 ms`) to the last known IP; if unreachable or if the IP changed, rescans the network and locates the bulb using its **remembered MAC address**.
 
-### 2.2 Capture d'écran haute performance
-- **Multi-écrans** : énumère tous les moniteurs connectés avec leur résolution et identifie l'écran principal (`[Principal]`). Mémorise l'identifiant matériel du moniteur (`monitorId` / `monitorName` + repli `monitorIndex`) entre les sessions et gère `WM_DISPLAYCHANGE` pour résister aux réordonnancements Windows. Changement d'écran possible à chaud sans couper la synchronisation.
-- **Backend principal — DXGI Desktop Duplication** (`IDXGIOutputDuplication`) :
-  - Filtre les trames où seul le curseur de la souris a bougé (`LastPresentTime == 0`).
-  - Réduit l'image directement sur le GPU vers une texture `64×36` BGRA via un shader HLSL minimal (compilé une fois via `d3dcompiler_47.dll`), ne transférant que **9 Ko** par capture vers la RAM.
-  - Utilise un **double-buffering asynchrone** (2 textures staging en ping-pong) pour éviter tout blocage du pipeline GPU.
-  - Réinitialisation transparente en cas de changement de résolution ou d'accès perdu (`DXGI_ERROR_ACCESS_LOST`).
-- **Backend de secours — GDI (`StretchBlt`)** : bascule automatiquement vers GDI si DXGI est indisponible (ex. session Bureau à distance).
+### 2.2 High-Performance Screen Capture
+- **Multi-monitor support**: enumerates all connected monitors with their resolution and identifies the primary display (`[Primary]`). Persists the monitor hardware ID (`monitorId` / `monitorName` + `monitorIndex` fallback) across sessions and handles `WM_DISPLAYCHANGE` to remain resilient to Windows display reordering. Monitors can be switched live without stopping synchronization.
+- **Primary backend — DXGI Desktop Duplication** (`IDXGIOutputDuplication`):
+  - Skips frames where only the mouse cursor moved (`LastPresentTime == 0`).
+  - Downscales the frame directly on the GPU into a `64×36` BGRA texture using a minimal HLSL shader (compiled once via `d3dcompiler_47.dll`), transferring only **9 KB** per capture to system RAM.
+  - Uses **asynchronous double-buffering** (2 ping-pong staging textures) to avoid stalling the GPU pipeline.
+  - Transparently reinitializes on resolution changes or lost access (`DXGI_ERROR_ACCESS_LOST`).
+- **Fallback backend — GDI (`StretchBlt`)**: automatically falls back to GDI if DXGI is unavailable (e.g., Remote Desktop sessions).
 
-### 2.3 Algorithmes d'extraction de couleur et lissage
-- **Mode `Dominante vive` (par défaut)** :
-  - Ignore les pixels quasi noirs (`V < 0.08`, ex. barres noires de films) pour l'estimation chromatique.
-  - Construit un histogramme de teintes HSV sur **36 secteurs (10° chacun)** pondéré par $S \times \sqrt{V}$, avec sélection du pic incluant ses voisins immédiats (±1 secteur) pour plus de stabilité.
-  - Calcule le ratio de surface réellement colorée : sur les scènes majoritairement blanches/grises (bureautique), conserve un rendu blanc neutre propre ; sur les scènes colorées, bascule progressivement vers la teinte dominante.
-  - Applique une correction **gamma LED** (jusqu'à `2.0` selon la chromaticité) afin de compenser la réponse linéaire des LEDs WiZ et éviter des couleurs pastel/délavées.
-- **Mode `Moyenne globale`** : moyenne pondérée des pixels non noirs, plus douce et neutre.
-- **Normalisation et luminosité (`dimming`)** : normalise les canaux RGB et mappe la luminance moyenne de l'écran (`avgV ^ (0.7 / midBrightness)`) entre `minDimming` (`10 %` min matériel WiZ) et `maxDimming` (`100 %`), permettant d'ajuster les tons moyens (`25 % – 250 %`) sans altérer les bornes min/max.
-- **Lissage temporel (`ColorSmoother`)** :
-  - Moyenne mobile exponentielle (EMA) indépendante de la fréquence d'envoi (`smoothing` de `0 %` à `95 %`).
-  - *Deadband* (`threshold = 3`) : n'émet aucun paquet UDP lorsque la couleur et la luminosité restent stables (`0 pkt/s` au repos).
+### 2.3 Color Extraction and Smoothing Algorithms
+- **`Dominant Vibrant` mode (default)**:
+  - Ignores near-black pixels (`V < 0.08`, e.g., movie letterbox bars) when estimating hue.
+  - Builds a **36-sector HSV hue histogram (10° each)** weighted by $S \times \sqrt{V}$, selecting the peak together with its immediate neighbors (±1 sector) for added stability.
+  - Computes the ratio of genuinely colored area: on mostly white/gray scenes (desktop/office apps), preserves a clean neutral white output; on colorful scenes, smoothly transitions toward the dominant hue.
+  - Applies **LED gamma correction** (up to `2.0` depending on chromaticity) to compensate for the linear response of WiZ LEDs and avoid washed-out/pastel colors.
+- **`Global Average` mode**: weighted average of non-black pixels for a softer, more neutral look.
+- **Normalization and brightness (`dimming`)**: normalizes RGB channels and maps average screen luminance (`avgV ^ (0.7 / midBrightness)`) between `minDimming` (`10%` WiZ hardware minimum) and `maxDimming` (`100%`), allowing midtone tuning (`25% – 250%`) without altering min/max bounds.
+- **Temporal smoothing (`ColorSmoother`)**:
+  - Frame-rate-independent Exponential Moving Average (EMA) (`smoothing` from `0%` to `95%`).
+  - *Deadband* (`threshold = 3`): sends zero UDP packets when color and brightness remain stable (`0 pkt/s` at idle).
 
-### 2.4 Cadence et gestion des états particuliers
-- **Fréquence d'envoi** : réglable de **1 à 20 Hz** (`12 Hz` par défaut, intervalle de ~83 ms) pour rester dans la plage sûre des microcontrôleurs Wi-Fi WiZ sans saturer le réseau ni l'ampoule.
-- **Écran noir** (`avgV < 0.03`) :
-  - *Option décochée (défaut)* : bascule l'ampoule sur son canal blanc dédié (`temp: 3000 K`) à `minDimming` afin d'éviter toute dérive colorée (violette) des LEDs RGB à très faible intensité.
-  - *Option cochée (« Éteindre sur écran noir »)* : éteint l'ampoule (`setState: false`) et la rallume automatiquement dès que l'écran s'éclaire.
-- **Restauration à l'arrêt** : capture l'état initial de l'ampoule (`getPilot`) au démarrage de la synchronisation et le restaure à l'arrêt ou à la fermeture (si activé).
+### 2.4 Update Rate and Special State Handling
+- **Send frequency**: adjustable from **1 to 20 Hz** (`12 Hz` default, ~83 ms interval) to stay safely within WiZ Wi-Fi microcontroller limits without saturating the network or bulb.
+- **Black screen** (`avgV < 0.03`):
+  - *Option unchecked (default)*: switches the bulb to its dedicated white channel (`temp: 3000 K`) at `minDimming` to avoid purple/color tinting from RGB LEDs at very low brightness.
+  - *Option checked ("Turn off on black screen")*: turns the bulb off (`setState: false`) and automatically turns it back on as soon as the screen brightens.
+- **Restore on stop**: captures the bulb's initial state (`getPilot`) when sync starts and restores it when stopped or closed (if enabled).
 
-### 2.5 Calibration colorimétrique
-- **LEDs blanches dédiées sur écrans clairs** (activé par défaut) : sur les scènes neutres/blanches, pilote les LEDs blanches natives (`setPilot` avec `temp` réglable de **2700 K à 6500 K**, défaut `4200 K`) au lieu du mélange RGB.
-- **Balance des blancs RGB (`0 % – 100 %`)** : 3 curseurs (`Gain Rouge`, `Gain Vert`, `Gain Bleu`) avec préréglages intégrés :
+### 2.5 Color Calibration
+- **Dedicated white LEDs on bright screens** (enabled by default): on neutral/white scenes, drives native white LEDs (`setPilot` with `temp` adjustable from **2700 K to 6500 K**, default `4200 K`) instead of RGB mixing.
+- **RGB white balance (`0% – 100%`)**: 3 sliders (`Red Gain`, `Green Gain`, `Blue Gain`) with built-in presets:
   - *Standard* (`100 / 100 / 100`)
-  - *Philips WiZ — Blanc neutre* (`100 / 85 / 55`)
-  - *Chaud / Cinéma* (`100 / 70 / 30`)
-  - *Personnalisé*
+  - *Philips WiZ — Neutral White* (`100 / 85 / 55`)
+  - *Warm / Cinema* (`100 / 70 / 30`)
+  - *Custom*
 
-### 2.6 Interface utilisateur et zone de notification
-- Interface Win32 native compacte (`Segoe UI`, prise en charge DPI *Per-Monitor v2*) avec :
-  - Sélection/scan de l'ampoule et statut de connexion.
-  - Sélecteur d'écran, bouton *Démarrer / Arrêter*, pastille d'aperçu temps réel (couleur, `RGB` / `LEDs blanches`, luminosité %, backend `DXGI`/`GDI`, `pkt/s`).
-  - Réglages en direct pris en compte immédiatement même sur image fixe.
-- **Zone de notification (*System Tray*)** : réduction discrète avec menu contextuel (*Démarrer/Arrêter la synchro*, *Afficher AmbiWiZ*, *Quitter*).
-- **Instance unique** : mutex nommé `Local\AmbiWiZ_SingleInstance` ramenant la fenêtre existante au premier plan en cas de double lancement.
+### 2.6 User Interface and System Tray
+- Compact native Win32 UI (`Segoe UI`, *Per-Monitor v2* DPI awareness) featuring:
+  - Bulb selection/scanning and connection status.
+  - Display selector, *Start / Stop* button, real-time preview swatch (color, `RGB` / `White LEDs`, brightness %, `DXGI`/`GDI` backend, `pkt/s`).
+  - Live settings applied immediately even on a static screen image.
+- **System Tray**: discreet minimization with a context menu (*Start/Stop sync*, *Show AmbiWiZ*, *Exit*).
+- **Single instance**: named mutex `Local\AmbiWiZ_SingleInstance` bringing the existing window to the foreground if launched twice.
 
 ---
 
-## 3. Architecture technique
+## 3. Technical Architecture
 
 ```text
 AmbiWiZ/
-├── CMakeLists.txt               # Configuration C++20, cible Win32 + core statique + tests
+├── CMakeLists.txt               # C++20 configuration, Win32 target + static core + tests
+├── installer/
+│   └── AmbiWiZ.iss              # Inno Setup 6 Windows installer script
 ├── resources/
-│   ├── app.manifest             # Common Controls v6 + DPI Awareness PerMonitorV2
-│   └── app.rc                   # Ressources Win32
+│   ├── app.manifest             # Common Controls v6 + PerMonitorV2 DPI awareness
+│   └── app.rc                   # Win32 resources
 ├── src/
-│   ├── main.cpp                 # Point d'entrée WinMain, instance unique, Winsock2
+│   ├── main.cpp                 # WinMain entry point, single-instance mutex, Winsock2
 │   ├── app/
-│   │   ├── Config.h / .cpp      # Chargement/sauvegarde INI (%APPDATA%\AmbiWiZ\config.ini)
+│   │   ├── Config.h / .cpp      # INI load/save (%APPDATA%\AmbiWiZ\config.ini)
 │   ├── wiz/
-│   │   ├── WizDevice.h          # Structures WizDevice et WizPilotState
-│   │   └── WizClient.h / .cpp   # Client UDP port 38899 (découverte, ping, pilotage)
+│   │   ├── WizDevice.h          # WizDevice and WizPilotState structs
+│   │   └── WizClient.h / .cpp   # UDP port 38899 client (discovery, ping, control)
 │   ├── capture/
-│   │   └── ScreenCapture.h / .cpp # Capture DXGI (shader 64x36 + double-buffering) & fallback GDI
+│   │   └── ScreenCapture.h / .cpp # DXGI capture (64x36 shader + double-buffering) & GDI fallback
 │   ├── color/
-│   │   └── ColorAnalyzer.h / .cpp # Extraction DominantVibrant/GlobalAverage + ColorSmoother
+│   │   └── ColorAnalyzer.h / .cpp # DominantVibrant/GlobalAverage extraction + ColorSmoother
 │   ├── sync/
-│   │   └── SyncEngine.h / .cpp  # Thread temps réel capture -> analyse -> lissage -> UDP
+│   │   └── SyncEngine.h / .cpp  # Real-time capture -> analyze -> smooth -> UDP thread
 │   └── ui/
-│       ├── MainWindow.h / .cpp  # Fenêtre Win32 principale, aperçu temps réel, contrôles
-│       └── TrayIcon.h / .cpp    # Icône et menu contextuel dans la zone de notification
+│       ├── MainWindow.h / .cpp  # Main Win32 window, real-time preview, controls
+│       └── TrayIcon.h / .cpp    # System tray icon and context menu
 └── tests/
-    └── test_core.cpp            # Tests unitaires (couleurs, lissage, protocole WiZ, config)
+    └── test_core.cpp            # Unit tests (color analysis, smoothing, WiZ protocol, config)
 ```
 
 ---
 
-## 4. Protocole WiZ local utilisé (UDP `38899`)
+## 4. Local WiZ Protocol Used (UDP `38899`)
 
-| Opération | Méthode JSON | Détails |
+| Operation | JSON Method | Details |
 | :--- | :--- | :--- |
-| Découverte (réveil) | `registration` | `{"method":"registration","params":{"phoneMac":"aaaaaaaaaaaa","register":false,"phoneIp":"<IP>","id":"1"}}` |
-| Infos matériel / Ping | `getSystemConfig` | Retourne `mac`, `moduleName`, `fwVersion` |
-| Lecture état initial | `getPilot` | Retourne `state`, `r`, `g`, `b`, `dimming`, `temp`, `sceneId` |
-| Couleur RGB | `setPilot` | `{"method":"setPilot","params":{"state":true,"r":R,"g":G,"b":B,"dimming":D}}` (`D` dans `10..100`) |
-| Blanc LEDs dédiées | `setPilot` | `{"method":"setPilot","params":{"state":true,"temp":T,"dimming":D}}` (`T` dans `2200..6500`) |
-| Allumage / Extinction | `setState` | `{"method":"setState","params":{"state":true/false}}` |
+| Discovery (wake) | `registration` | `{"method":"registration","params":{"phoneMac":"aaaaaaaaaaaa","register":false,"phoneIp":"<IP>","id":"1"}}` |
+| Hardware info / Ping | `getSystemConfig` | Returns `mac`, `moduleName`, `fwVersion` |
+| Read initial state | `getPilot` | Returns `state`, `r`, `g`, `b`, `dimming`, `temp`, `sceneId` |
+| RGB color | `setPilot` | `{"method":"setPilot","params":{"state":true,"r":R,"g":G,"b":B,"dimming":D}}` (`D` in `10..100`) |
+| Dedicated white LEDs | `setPilot` | `{"method":"setPilot","params":{"state":true,"temp":T,"dimming":D}}` (`T` in `2200..6500`) |
+| Power On / Off | `setState` | `{"method":"setState","params":{"state":true/false}}` |
 
 ---
 
-## 5. Persistance (`%APPDATA%\AmbiWiZ\config.ini`)
+## 5. Persistence (`%APPDATA%\AmbiWiZ\config.ini`)
 
-| Clé | Défaut | Plage / Valeurs |
+| Key | Default | Range / Values |
 | :--- | :--- | :--- |
-| `bulbMac`, `bulbIp`, `bulbModule` | vide | Identité de l'ampoule mémorisée |
+| `bulbMac`, `bulbIp`, `bulbModule` | empty | Remembered bulb identity |
 | `frequencyHz` | `12` | `1 .. 20` |
 | `smoothing` | `0.65` | `0.00 .. 0.95` |
 | `saturationBoost` | `1.25` | `0.00 .. 2.00` |
 | `minDimming` | `10` | `10 .. 100` |
 | `maxDimming` | `100` | `10 .. 100` |
 | `midBrightness` | `1.00` | `0.25 .. 2.50` |
-| `monitorIndex` | `0` | `>= 0` (repli) |
-| `monitorId`, `monitorName` | vide | Identifiant matériel et nom d'affichage Windows mémorisés |
+| `monitorIndex` | `0` | `>= 0` (fallback) |
+| `monitorId`, `monitorName` | empty | Remembered Windows hardware monitor ID and display name |
 | `colorMode` | `0` | `0` (`DominantVibrant`), `1` (`GlobalAverage`) |
 | `restoreOnStop` | `1` | `0` / `1` |
 | `turnOffOnBlack` | `0` | `0` / `1` |
@@ -134,9 +136,9 @@ AmbiWiZ/
 
 ---
 
-## 6. Compilation et vérification
+## 6. Building and Verification
 
-Prérequis : CMake ≥ 3.20, Ninja, compilateur C++20 (MinGW-w64 UCRT ou MSVC) avec SDK Windows / DirectX 11.
+Prerequisites: CMake ≥ 3.20, Ninja, C++20 compiler (MinGW-w64 UCRT or MSVC) with Windows SDK / DirectX 11.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -144,5 +146,5 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-- Exécutable généré : `build\AmbiWiZ.exe`
-- Suite de tests : `build\ambiwiz_tests.exe` (`core_tests`)
+- Generated executable: `build\AmbiWiZ.exe`
+- Test suite: `build\ambiwiz_tests.exe` (`core_tests`)
