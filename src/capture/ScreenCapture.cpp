@@ -104,11 +104,11 @@ BOOL CALLBACK monitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM lParam) {
 
     wchar_t labelBuf[128];
     std::swprintf(labelBuf, sizeof(labelBuf) / sizeof(wchar_t),
-                  L"\u00c9cran %d (%dx%d)%s",
+                  L"Display %d (%dx%d)%s",
                   info.index + 1,
                   info.width,
                   info.height,
-                  info.primary ? L" [Principal]" : L"");
+                  info.primary ? L" [Primary]" : L"");
     info.label = labelBuf;
     list->push_back(std::move(info));
     return TRUE;

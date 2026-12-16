@@ -40,7 +40,7 @@ AmbiWiZ is built in **native C++20** and engineered to run silently in the backg
    - **Installer (`AmbiWiZ-Setup-*.exe`)** *(recommended)*: installs AmbiWiZ with a Start Menu shortcut, optional Desktop shortcut, optional Windows startup launch, and a clean uninstaller.
    - **Portable (`AmbiWiZ.exe`)**: standalone executable with no installation required.
 2. Launch **AmbiWiZ**: the app automatically scans your local network to detect your WiZ bulb.
-3. Select the monitor to capture and click **Démarrer** (*Start*).
+3. Select the monitor to capture and click **Start**.
 
 *(Settings are automatically saved to `%APPDATA%\AmbiWiZ\config.ini`.)*
 

@@ -70,10 +70,10 @@ void TrayIcon::showContextMenu(bool syncRunning) {
     }
 
     AppendMenuW(menu, MF_STRING, kCmdToggleSync,
-                syncRunning ? L"Arr\u00eater la synchro" : L"D\u00e9marrer la synchro");
-    AppendMenuW(menu, MF_STRING, kCmdShowWindow, L"Afficher AmbiWiZ");
+                syncRunning ? L"Stop sync" : L"Start sync");
+    AppendMenuW(menu, MF_STRING, kCmdShowWindow, L"Show AmbiWiZ");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kCmdExit, L"Quitter");
+    AppendMenuW(menu, MF_STRING, kCmdExit, L"Exit");
 
     POINT pt{};
     GetCursorPos(&pt);

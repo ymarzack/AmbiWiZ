@@ -132,7 +132,7 @@ bool MainWindow::create(int nCmdShow) {
     hwnd_ = CreateWindowExW(
         0,
         kWindowClassName,
-        L"AmbiWiZ \u2014 Synchro WiZ",
+        L"AmbiWiZ \u2014 WiZ Screen Sync",
         style,
         CW_USEDEFAULT, CW_USEDEFAULT,
         rc.right - rc.left, rc.bottom - rc.top,
@@ -209,22 +209,22 @@ LRESULT MainWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 found = std::move(pendingDevices_);
             }
             EnableWindow(scanBtn_, TRUE);
-            SetWindowTextW(scanBtn_, L"Scanner");
+            SetWindowTextW(scanBtn_, L"Scan");
 
             devices_ = std::move(found);
             std::string targetKey = !config_.bulbMac.empty() ? config_.bulbMac : config_.bulbIp;
             refreshBulbCombo(targetKey);
 
             if (devices_.empty()) {
-                SetWindowTextW(bulbStatusLabel_, L"Aucune ampoule d\u00e9tect\u00e9e (saisir l'IP manuellement si besoin)");
+                SetWindowTextW(bulbStatusLabel_, L"No bulb detected (enter IP manually if needed)");
             } else if (!config_.bulbIp.empty()) {
-                std::wstring msgText = L"Connect\u00e9e : " + utf8ToWide(config_.bulbIp);
+                std::wstring msgText = L"Connected: " + utf8ToWide(config_.bulbIp);
                 if (!config_.bulbMac.empty()) {
                     msgText += L" (MAC " + utf8ToWide(config_.bulbMac) + L")";
                 }
                 SetWindowTextW(bulbStatusLabel_, msgText.c_str());
             } else {
-                std::wstring msgText = std::to_wstring(devices_.size()) + L" ampoule(s) trouv\u00e9e(s)";
+                std::wstring msgText = std::to_wstring(devices_.size()) + L" bulb(s) found";
                 SetWindowTextW(bulbStatusLabel_, msgText.c_str());
             }
             return 0;
@@ -259,21 +259,21 @@ LRESULT MainWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 saveConfig(configPath_, config_);
                 refreshBulbCombo(dev->mac.empty() ? dev->ip : dev->mac);
 
-                std::wstring status = L"Connect\u00e9e : " + utf8ToWide(dev->ip) +
+                std::wstring status = L"Connected: " + utf8ToWide(dev->ip) +
                                       L" (MAC " + utf8ToWide(dev->mac) + L")";
                 SetWindowTextW(bulbStatusLabel_, status.c_str());
             } else {
                 // Keep manual IP even if ping timed out (e.g. bulb powered off temporarily).
                 config_.bulbIp = ip;
                 config_.bulbMac.clear();
-                config_.bulbModule = "Manuel";
+                config_.bulbModule = "Manual";
                 saveConfig(configPath_, config_);
                 WizDevice fallback;
                 fallback.ip = ip;
-                fallback.moduleName = "Manuel (sans r\u00e9ponse)";
+                fallback.moduleName = "Manual (no response)";
                 devices_.push_back(fallback);
                 refreshBulbCombo(ip);
-                SetWindowTextW(bulbStatusLabel_, L"IP enregistr\u00e9e (aucune r\u00e9ponse au ping)");
+                SetWindowTextW(bulbStatusLabel_, L"IP saved (no ping response)");
             }
             return 0;
         }
@@ -315,7 +315,7 @@ void MainWindow::onCreate() {
     populateMonitors();
     applyConfigToControls();
 
-    trayIcon_.create(hwnd_, appIconSmall_, L"AmbiWiZ \u2014 Pr\u00eat");
+    trayIcon_.create(hwnd_, appIconSmall_, L"AmbiWiZ \u2014 Ready");
     SetTimer(hwnd_, kStatsTimerId, 100, nullptr);
 
     // Automatically resolve remembered bulb or scan on startup.
@@ -345,17 +345,17 @@ void MainWindow::buildControls() {
         return hWnd;
     };
 
-    // Section 1: Ampoule WiZ
+    // Section 1: WiZ Bulb
     int y = scale(10);
-    makeCtrl(L"BUTTON", L"Ampoule WiZ (Wi-Fi local)", BS_GROUPBOX,
+    makeCtrl(L"BUTTON", L"WiZ Bulb (Local Wi-Fi)", BS_GROUPBOX,
              margin, y, fullW, scale(122), 0, boldFont_);
 
     bulbCombo_ = makeCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
                           margin + scale(12), y + scale(24), scale(318), scale(160), IDC_BULB_COMBO);
-    scanBtn_ = makeCtrl(L"BUTTON", L"Scanner", BS_PUSHBUTTON | WS_TABSTOP,
+    scanBtn_ = makeCtrl(L"BUTTON", L"Scan", BS_PUSHBUTTON | WS_TABSTOP,
                         margin + scale(338), y + scale(23), scale(92), scale(25), IDC_SCAN_BTN);
 
-    makeCtrl(L"STATIC", L"IP manuelle :", SS_LEFT,
+    makeCtrl(L"STATIC", L"Manual IP:", SS_LEFT,
              margin + scale(12), y + scale(61), scale(82), scale(18), 0);
     manualIpEdit_ = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
                                     WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP,
@@ -364,39 +364,39 @@ void MainWindow::buildControls() {
                                     hInstance_, nullptr);
     SendMessageW(manualIpEdit_, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont_), TRUE);
 
-    useIpBtn_ = makeCtrl(L"BUTTON", L"Utiliser IP", BS_PUSHBUTTON | WS_TABSTOP,
+    useIpBtn_ = makeCtrl(L"BUTTON", L"Use IP", BS_PUSHBUTTON | WS_TABSTOP,
                          margin + scale(338), y + scale(57), scale(92), scale(25), IDC_USE_IP_BTN);
 
-    bulbStatusLabel_ = makeCtrl(L"STATIC", L"Recherche sur le r\u00e9seau...", SS_LEFT | SS_ENDELLIPSIS,
+    bulbStatusLabel_ = makeCtrl(L"STATIC", L"Searching on network...", SS_LEFT | SS_ENDELLIPSIS,
                                 margin + scale(12), y + scale(92), scale(418), scale(18), IDC_BULB_STATUS);
 
-    // Section 2: Synchronisation
+    // Section 2: Screen Sync
     y += scale(132);
-    makeCtrl(L"BUTTON", L"Synchronisation \u00c9cran", BS_GROUPBOX,
+    makeCtrl(L"BUTTON", L"Screen Sync", BS_GROUPBOX,
              margin, y, fullW, scale(128), 0, boldFont_);
 
-    makeCtrl(L"STATIC", L"\u00c9cran :", SS_LEFT,
+    makeCtrl(L"STATIC", L"Display:", SS_LEFT,
              margin + scale(12), y + scale(28), scale(55), scale(18), 0);
     monitorCombo_ = makeCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
                              margin + scale(70), y + scale(24), scale(210), scale(140), IDC_MONITOR_COMBO);
 
-    syncBtn_ = makeCtrl(L"BUTTON", L"D\u00e9marrer", BS_PUSHBUTTON | WS_TABSTOP,
+    syncBtn_ = makeCtrl(L"BUTTON", L"Start", BS_PUSHBUTTON | WS_TABSTOP,
                         margin + scale(290), y + scale(23), scale(140), scale(28), IDC_SYNC_BTN, boldFont_);
 
     previewBoxRect_ = {margin + scale(12), y + scale(62), margin + scale(78), y + scale(112)};
     previewTextRect_ = {margin + scale(90), y + scale(64), margin + scale(430), y + scale(112)};
 
-    // Section 3: Réglages
+    // Section 3: Settings
     y += scale(138);
-    makeCtrl(L"BUTTON", L"R\u00e9glages", BS_GROUPBOX,
+    makeCtrl(L"BUTTON", L"Settings", BS_GROUPBOX,
              margin, y, fullW, scale(272), 0, boldFont_);
 
-    makeCtrl(L"STATIC", L"Algorithme :", SS_LEFT,
+    makeCtrl(L"STATIC", L"Algorithm:", SS_LEFT,
              margin + scale(12), y + scale(27), scale(95), scale(18), 0);
     modeCombo_ = makeCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP,
                           margin + scale(118), y + scale(23), scale(312), scale(100), IDC_MODE_COMBO);
-    SendMessageW(modeCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Dominante vive (Recommand\u00e9)"));
-    SendMessageW(modeCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Moyenne globale"));
+    SendMessageW(modeCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Dominant Vibrant (Recommended)"));
+    SendMessageW(modeCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Global Average"));
 
     auto addSliderRow = [&](int rowY, const wchar_t* label, WORD id,
                             int minVal, int maxVal, HWND& sliderOut, HWND& valLabelOut) {
@@ -410,48 +410,48 @@ void MainWindow::buildControls() {
 
     int sy = y + scale(54);
     const int step = scale(26);
-    addSliderRow(sy + step * 0, L"Fr\u00e9quence :", IDC_FREQ_SLIDER, 1, 20, freqSlider_, freqValLabel_);
-    addSliderRow(sy + step * 1, L"Lissage :", IDC_SMOOTH_SLIDER, 0, 95, smoothSlider_, smoothValLabel_);
-    addSliderRow(sy + step * 2, L"Boost saturation :", IDC_SAT_SLIDER, 0, 200, satSlider_, satValLabel_);
-    addSliderRow(sy + step * 3, L"Luminosit\u00e9 min :", IDC_MIN_DIM_SLIDER, 10, 100, minDimSlider_, minDimValLabel_);
-    addSliderRow(sy + step * 4, L"Luminosit\u00e9 moy. :", IDC_MID_DIM_SLIDER, 25, 250, midDimSlider_, midDimValLabel_);
-    addSliderRow(sy + step * 5, L"Luminosit\u00e9 max :", IDC_MAX_DIM_SLIDER, 10, 100, maxDimSlider_, maxDimValLabel_);
+    addSliderRow(sy + step * 0, L"Frequency:", IDC_FREQ_SLIDER, 1, 20, freqSlider_, freqValLabel_);
+    addSliderRow(sy + step * 1, L"Smoothing:", IDC_SMOOTH_SLIDER, 0, 95, smoothSlider_, smoothValLabel_);
+    addSliderRow(sy + step * 2, L"Saturation boost:", IDC_SAT_SLIDER, 0, 200, satSlider_, satValLabel_);
+    addSliderRow(sy + step * 3, L"Min brightness:", IDC_MIN_DIM_SLIDER, 10, 100, minDimSlider_, minDimValLabel_);
+    addSliderRow(sy + step * 4, L"Mid brightness:", IDC_MID_DIM_SLIDER, 25, 250, midDimSlider_, midDimValLabel_);
+    addSliderRow(sy + step * 5, L"Max brightness:", IDC_MAX_DIM_SLIDER, 10, 100, maxDimSlider_, maxDimValLabel_);
 
     int cy = sy + step * 6 + scale(6);
-    chkRestore_ = makeCtrl(L"BUTTON", L"Restaurer l'ampoule \u00e0 l'arr\u00eat",
+    chkRestore_ = makeCtrl(L"BUTTON", L"Restore bulb on stop",
                            BS_AUTOCHECKBOX | WS_TABSTOP,
                            margin + scale(12), cy, scale(215), scale(20), IDC_CHK_RESTORE);
-    chkBlackOff_ = makeCtrl(L"BUTTON", L"\u00c9teindre sur \u00e9cran noir",
+    chkBlackOff_ = makeCtrl(L"BUTTON", L"Turn off on black screen",
                             BS_AUTOCHECKBOX | WS_TABSTOP,
                             margin + scale(235), cy, scale(195), scale(20), IDC_CHK_BLACKOFF);
-    chkTray_ = makeCtrl(L"BUTTON", L"R\u00e9duire dans la zone de notification",
+    chkTray_ = makeCtrl(L"BUTTON", L"Minimize to system tray",
                         BS_AUTOCHECKBOX | WS_TABSTOP,
                         margin + scale(12), cy + scale(22), scale(300), scale(20), IDC_CHK_TRAY);
 
-    // Section 4: Calibration ampoule (Blanc & RGB)
+    // Section 4: Bulb Calibration (White & RGB)
     y += scale(282);
-    makeCtrl(L"BUTTON", L"Calibration ampoule (Blanc & RGB)", BS_GROUPBOX,
+    makeCtrl(L"BUTTON", L"Bulb Calibration (White & RGB)", BS_GROUPBOX,
              margin, y, fullW, scale(186), 0, boldFont_);
 
-    makeCtrl(L"STATIC", L"Profil :", SS_LEFT,
+    makeCtrl(L"STATIC", L"Preset:", SS_LEFT,
              margin + scale(12), y + scale(27), scale(95), scale(18), 0);
     presetCombo_ = makeCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP,
                             margin + scale(118), y + scale(23), scale(312), scale(120), IDC_PRESET_COMBO);
     SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Standard (100 / 100 / 100)"));
-    SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Philips WiZ \u2014 Blanc neutre (100 / 85 / 55)"));
-    SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Chaud / Cin\u00e9ma (100 / 70 / 30)"));
-    SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Personnalis\u00e9"));
+    SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Philips WiZ \u2014 Neutral White (100 / 85 / 55)"));
+    SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Warm / Cinema (100 / 70 / 30)"));
+    SendMessageW(presetCombo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Custom"));
 
     int calY = y + scale(54);
     const int calStep = scale(24);
-    addSliderRow(calY + calStep * 0, L"Gain Rouge :", IDC_GAIN_R_SLIDER, 0, 100, gainRSlider_, gainRValLabel_);
-    addSliderRow(calY + calStep * 1, L"Gain Vert :", IDC_GAIN_G_SLIDER, 0, 100, gainGSlider_, gainGValLabel_);
-    addSliderRow(calY + calStep * 2, L"Gain Bleu :", IDC_GAIN_B_SLIDER, 0, 100, gainBSlider_, gainBValLabel_);
+    addSliderRow(calY + calStep * 0, L"Red Gain:", IDC_GAIN_R_SLIDER, 0, 100, gainRSlider_, gainRValLabel_);
+    addSliderRow(calY + calStep * 1, L"Green Gain:", IDC_GAIN_G_SLIDER, 0, 100, gainGSlider_, gainGValLabel_);
+    addSliderRow(calY + calStep * 2, L"Blue Gain:", IDC_GAIN_B_SLIDER, 0, 100, gainBSlider_, gainBValLabel_);
 
-    chkWhiteLed_ = makeCtrl(L"BUTTON", L"Utiliser les LEDs blanches sur \u00e9crans clairs",
+    chkWhiteLed_ = makeCtrl(L"BUTTON", L"Use dedicated white LEDs on bright screens",
                             BS_AUTOCHECKBOX | WS_TABSTOP,
                             margin + scale(12), calY + calStep * 3 + scale(4), scale(390), scale(20), IDC_CHK_WHITE_LED);
-    addSliderRow(calY + calStep * 3 + scale(28), L"Temp. blanc :", IDC_WHITE_TEMP_SLIDER,
+    addSliderRow(calY + calStep * 3 + scale(28), L"White temp:", IDC_WHITE_TEMP_SLIDER,
                  2700, 6500, whiteTempSlider_, whiteTempValLabel_);
 }
 
@@ -513,7 +513,7 @@ void MainWindow::syncPresetComboFromGains() {
     int g = static_cast<int>(std::lround(config_.gainG * 100.0f));
     int b = static_cast<int>(std::lround(config_.gainB * 100.0f));
 
-    int presetIdx = 3; // Personnalisé
+    int presetIdx = 3; // Custom
     if (r == 100 && g == 100 && b == 100) {
         presetIdx = 0;
     } else if (r == 100 && g == 85 && b == 55) {
@@ -626,10 +626,10 @@ void MainWindow::startAsyncDiscovery(bool resolveSavedFirst) {
     joinAsyncWorker();
     asyncBusy_.store(true);
     EnableWindow(scanBtn_, FALSE);
-    SetWindowTextW(scanBtn_, L"Scan...");
+    SetWindowTextW(scanBtn_, L"Scanning...");
     SetWindowTextW(bulbStatusLabel_, resolveSavedFirst
-                                         ? L"Reconnexion \u00e0 l'ampoule m\u00e9moris\u00e9e..."
-                                         : L"Recherche sur le r\u00e9seau Wi-Fi...");
+                                         ? L"Reconnecting to saved bulb..."
+                                         : L"Scanning Wi-Fi network...");
 
     const std::string savedMac = config_.bulbMac;
     const std::string savedIp = config_.bulbIp;
@@ -663,7 +663,7 @@ void MainWindow::startAsyncManualPing(const std::string& ip) {
     joinAsyncWorker();
     asyncBusy_.store(true);
     EnableWindow(useIpBtn_, FALSE);
-    SetWindowTextW(bulbStatusLabel_, L"Test de connexion sur l'IP...");
+    SetWindowTextW(bulbStatusLabel_, L"Testing IP connection...");
 
     asyncWorker_ = std::thread([this, ip]() {
         WizClient client;
@@ -695,7 +695,7 @@ void MainWindow::onCommand(WORD id, WORD code, HWND) {
             GetWindowTextW(manualIpEdit_, ipBuf, 64);
             std::string ip = wideToUtf8(ipBuf);
             if (ip.empty()) {
-                MessageBoxW(hwnd_, L"Veuillez saisir une adresse IP locale valide.",
+                MessageBoxW(hwnd_, L"Please enter a valid local IP address.",
                             L"AmbiWiZ", MB_ICONINFORMATION | MB_OK);
                 break;
             }
@@ -713,7 +713,7 @@ void MainWindow::onCommand(WORD id, WORD code, HWND) {
                     SetWindowTextW(manualIpEdit_, utf8ToWide(config_.bulbIp).c_str());
                     saveConfig(configPath_, config_);
                     syncEngine_.updateConfig(config_);
-                    std::wstring status = L"S\u00e9lectionn\u00e9e : " + utf8ToWide(config_.bulbIp) +
+                    std::wstring status = L"Selected: " + utf8ToWide(config_.bulbIp) +
                                           L" (MAC " + utf8ToWide(config_.bulbMac) + L")";
                     SetWindowTextW(bulbStatusLabel_, status.c_str());
                 }
@@ -823,13 +823,13 @@ void MainWindow::toggleSync() {
 
     if (config_.bulbIp.empty()) {
         MessageBoxW(hwnd_,
-                    L"Aucune ampoule WiZ s\u00e9lectionn\u00e9e.\nCliquez sur Scanner ou saisissez son IP locale.",
+                    L"No WiZ bulb selected.\nClick Scan or enter its local IP address.",
                     L"AmbiWiZ", MB_ICONWARNING | MB_OK);
         return;
     }
 
     if (!syncEngine_.start(config_)) {
-        MessageBoxW(hwnd_, L"Impossible de d\u00e9marrer la synchronisation.",
+        MessageBoxW(hwnd_, L"Unable to start synchronization.",
                     L"AmbiWiZ", MB_ICONERROR | MB_OK);
     }
     updateSyncButtonState();
@@ -837,9 +837,9 @@ void MainWindow::toggleSync() {
 
 void MainWindow::updateSyncButtonState() {
     const bool running = syncEngine_.isRunning();
-    SetWindowTextW(syncBtn_, running ? L"Arr\u00eater" : L"D\u00e9marrer");
-    trayIcon_.updateTooltip(running ? L"AmbiWiZ \u2014 Synchronisation active"
-                                    : L"AmbiWiZ \u2014 Arr\u00eat\u00e9");
+    SetWindowTextW(syncBtn_, running ? L"Stop" : L"Start");
+    trayIcon_.updateTooltip(running ? L"AmbiWiZ \u2014 Sync active"
+                                    : L"AmbiWiZ \u2014 Stopped");
     InvalidateRect(hwnd_, &previewBoxRect_, FALSE);
     InvalidateRect(hwnd_, &previewTextRect_, FALSE);
 }
@@ -905,27 +905,27 @@ void MainWindow::onPaint() {
         if (stats.currentColor.isBlack) {
             std::swprintf(line2, 128,
                           config_.turnOffOnBlack
-                              ? L"Ampoule \u00e9teinte"
-                              : L"Blanc neutre 3000K  \u2022  Luminosit\u00e9 : %u%%",
+                              ? L"Bulb off"
+                              : L"Warm white 3000K  \u2022  Brightness: %u%%",
                           static_cast<unsigned>(config_.minDimming));
         } else if (config_.useWhiteLedOnNeutral && stats.currentColor.isNeutral) {
             std::swprintf(line2, 128,
-                          L"LEDs blanches %d K  \u2022  Luminosit\u00e9 : %u%%",
+                          L"White LEDs %d K  \u2022  Brightness: %u%%",
                           config_.whiteTempK,
                           stats.currentColor.dimming);
         } else {
             std::swprintf(line2, 128,
-                          L"RGB(%u, %u, %u)  \u2022  Luminosit\u00e9 : %u%%",
+                          L"RGB(%u, %u, %u)  \u2022  Brightness: %u%%",
                           stats.currentColor.r, stats.currentColor.g, stats.currentColor.b,
                           stats.currentColor.dimming);
         }
         wchar_t line3[128];
-        std::swprintf(line3, 128, L"  \u2022  Envoi : %d pkt/s", stats.packetsPerSec);
+        std::swprintf(line3, 128, L"  \u2022  Rate: %d pkt/s", stats.packetsPerSec);
 
         infoText = utf8ToWide(stats.statusMessage) + L"\n" + line2 +
-                   L"\nCapture : " + utf8ToWide(stats.backendName) + line3;
+                   L"\nCapture: " + utf8ToWide(stats.backendName) + line3;
     } else {
-        infoText = L"Synchronisation inactive\nCliquez sur D\u00e9marrer pour synchroniser votre ampoule WiZ.";
+        infoText = L"Sync inactive\nClick Start to synchronize your WiZ bulb.";
     }
     DrawTextW(hdc, infoText.c_str(), -1, &previewTextRect_, DT_LEFT | DT_WORDBREAK);
 

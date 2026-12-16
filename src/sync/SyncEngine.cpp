@@ -30,7 +30,7 @@ bool SyncEngine::start(const AppConfig& config) {
         std::lock_guard<std::mutex> lock(statsMutex_);
         stats_ = SyncStats{};
         stats_.running = true;
-        stats_.statusMessage = "Initialisation...";
+        stats_.statusMessage = "Initializing...";
     }
 
     savedPilot_ = WizPilotState{};
@@ -67,7 +67,7 @@ void SyncEngine::stop() {
         std::lock_guard<std::mutex> lock(statsMutex_);
         stats_.running = false;
         stats_.packetsPerSec = 0;
-        stats_.statusMessage = "Arr\u00eat\u00e9";
+        stats_.statusMessage = "Stopped";
     }
 }
 
@@ -108,7 +108,7 @@ void SyncEngine::workerLoop() {
     if (!capture.initialize(initialCfg.monitorIndex, initialCfg.monitorId, initialCfg.monitorName)) {
         std::lock_guard<std::mutex> lock(statsMutex_);
         stats_.running = false;
-        stats_.statusMessage = "Erreur capture \u00e9cran";
+        stats_.statusMessage = "Screen capture error";
         running_.store(false);
         return;
     }
@@ -116,7 +116,7 @@ void SyncEngine::workerLoop() {
     {
         std::lock_guard<std::mutex> lock(statsMutex_);
         stats_.backendName = capture.backendName();
-        stats_.statusMessage = "Synchronisation active";
+        stats_.statusMessage = "Sync active";
     }
 
     RgbDim lastTarget{};
@@ -250,12 +250,12 @@ void SyncEngine::workerLoop() {
                 stats_.backendName = capture.backendName();
                 if (smoothed.isBlack) {
                     stats_.statusMessage = cfg.turnOffOnBlack
-                                               ? "\u00c9cran noir (ampoule \u00e9teinte)"
-                                               : "\u00c9cran noir (veille blanc 3000K)";
+                                               ? "Black screen (bulb off)"
+                                               : "Black screen (3000K white standby)";
                 } else if (cfg.useWhiteLedOnNeutral && smoothed.isNeutral) {
-                    stats_.statusMessage = "\u00c9cran clair (LEDs blanches)";
+                    stats_.statusMessage = "Bright screen (white LEDs)";
                 } else {
-                    stats_.statusMessage = "Synchronisation active";
+                    stats_.statusMessage = "Sync active";
                 }
             }
         }

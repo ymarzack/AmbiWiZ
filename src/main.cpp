@@ -33,7 +33,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow) {
 
     ambiwiz::WinsockGuard winsock;
     if (!winsock.initialized()) {
-        MessageBoxW(nullptr, L"Erreur d'initialisation r\u00e9seau Winsock2.",
+        MessageBoxW(nullptr, L"Winsock2 network initialization error.",
                     L"AmbiWiZ", MB_ICONERROR | MB_OK);
         if (singleMutex) {
             CloseHandle(singleMutex);
