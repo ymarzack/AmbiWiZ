@@ -36,8 +36,10 @@ AmbiWiZ is built in **native C++20** and engineered to run silently in the backg
 4. Local **UDP traffic on port `38899`** allowed *(if your router or Windows Firewall blocks broadcast packets, AmbiWiZ automatically falls back to a unicast subnet scan, or lets you enter the bulb's local IP manually)*.
 
 ### Quick Start
-1. Download `AmbiWiZ.exe` from the GitHub *Releases* page (or build from source below).
-2. Run `AmbiWiZ.exe`: the app automatically scans your local network to detect your WiZ bulb.
+1. Download the latest release from the [GitHub Releases](https://github.com/ymarzack/AmbiWiZ/releases) page:
+   - **Installer (`AmbiWiZ-Setup-*.exe`)** *(recommended)*: installs AmbiWiZ with a Start Menu shortcut, optional Desktop shortcut, optional Windows startup launch, and a clean uninstaller.
+   - **Portable (`AmbiWiZ.exe`)**: standalone executable with no installation required.
+2. Launch **AmbiWiZ**: the app automatically scans your local network to detect your WiZ bulb.
 3. Select the monitor to capture and click **Démarrer** (*Start*).
 
 *(Settings are automatically saved to `%APPDATA%\AmbiWiZ\config.ini`.)*
@@ -64,5 +66,13 @@ ctest --test-dir build --output-on-failure
 
 - Built executable: `build\AmbiWiZ.exe`
 - Unit tests: `build\ambiwiz_tests.exe`
+
+To also package the Windows installer locally (requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```powershell
+iscc installer\AmbiWiZ.iss
+```
+
+- Generated installer: `dist\AmbiWiZ-Setup-1.0.0.exe`
 
 For technical details on architecture and color algorithms, see [SPECIFICATIONS.md](SPECIFICATIONS.md) *(in French)*.
