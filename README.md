@@ -44,6 +44,8 @@ AmbiWiZ is built in **native C++20** and engineered to run silently in the backg
 
 *(Settings are automatically saved to `%APPDATA%\AmbiWiZ\config.ini`.)*
 
+> **Note on Windows SmartScreen:** Release binaries are built automatically from this repository via GitHub Actions, but are not currently Authenticode-signed with a paid certificate. If Windows Defender SmartScreen displays *"Windows protected your PC"*, click **More info** → **Run anyway**. You can also verify file integrity against `SHA256SUMS.txt` attached to each release (`Get-FileHash <file> -Algorithm SHA256` in PowerShell).
+
 ---
 
 ## Current Limitations
